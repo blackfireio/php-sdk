@@ -115,11 +115,8 @@ class BlackfiredHttpClient implements HttpClientInterface
                 ));
             }
 
-            if ($request) {
-                if (!empty($values['agent_uuid'])) {
-                    $request->setAgentUuid($values['agent_uuid']);
-                }
-                $this->blackfire->addStep($request);
+            if ($request && !empty($values['agent_uuid'])) {
+                $request->setAgentUuid($values['agent_uuid']);
             }
 
             return new BlackfiredHttpResponse($response, $request);
