@@ -14,7 +14,6 @@ namespace Blackfire\Bridge\Guzzle;
 use Blackfire\Client as BlackfireClient;
 use Blackfire\Profile\Configuration as ProfileConfiguration;
 use GuzzleHttp\Promise\PromiseInterface;
-use GuzzleHttp\Psr7;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Log\LoggerInterface;
@@ -102,7 +101,7 @@ class Middleware
             ->withHeader('X-Blackfire-Profile-Uuid', $request->getHeader('X-Blackfire-Profile-Uuid'))
         ;
 
-        if (!$response->hasHeader('X-Blackfire-Response')) {
+        if (!$response->hasHeader('X-Blackfire-Response') || $response->hasHeader('X-Blackfire-Error')) {
             if (null !== $this->logger) {
                 $this->logger->warning('Profile request failed.', array(
                     'profile-uuid' => $request->getHeader('X-Blackfire-Profile-Uuid'),
@@ -112,37 +111,19 @@ class Middleware
             return $response;
         }
 
-        parse_str($response->getHeader('X-Blackfire-Response')[0], $values);
-
-        if (!isset($values['continue']) || 'true' !== $values['continue']) {
-            if (null !== $this->logger) {
-                $this->logger->debug('Profile request succeeded.', array(
-                    'profile-uuid' => $request->getHeader('X-Blackfire-Profile-Uuid'),
-                ));
-            }
-
-            return $response;
+        if (null !== $this->logger) {
+            $this->logger->debug('Profile request succeeded.', array(
+                'profile-uuid' => $request->getHeader('X-Blackfire-Profile-Uuid'),
+            ));
         }
 
-        if (method_exists(Psr7\Message::class, 'rewindBody')) {
-            Psr7\Message::rewindBody($request);
-        } elseif (function_exists('\GuzzleHttp\Psr7\rewind_body')) {
-            Psr7\rewind_body($request);
-        }
-
-        /* @var PromiseInterface|ResponseInterface $promise */
-        return $this($request, $options);
+        return $response;
     }
 
     private function shouldAutoEnable()
     {
         if (\BlackfireProbe::isEnabled() && $this->autoEnable) {
-            if (isset($_SERVER['HTTP_X_BLACKFIRE_QUERY'])) {
-                // Let's disable subrequest profiling if aggregation is enabled
-                if (preg_match('/aggreg_samples=(\d+)/', $_SERVER['HTTP_X_BLACKFIRE_QUERY'], $matches)) {
-                    return '1' === $matches[1];
-                }
-            }
+            return isset($_SERVER['HTTP_X_BLACKFIRE_QUERY']);
         }
 
         return false;

@@ -96,10 +96,10 @@ class BlackfiredHttpClient implements HttpClientInterface
         $headers = $response->getHeaders(false);
         $request = $options['extra']['profile_request'] ?? null;
 
-        if (!isset($headers['x-blackfire-response'])) {
+        if (!isset($headers['x-blackfire-response']) || isset($headers['x-blackfire-error'])) {
             if (null !== $this->logger) {
                 $this->logger->warning('Profile request failed.', array(
-                    'profile-uuid' => $request->getUuid() ?? null,
+                    'profile-uuid' => $request ? $request->getUuid() : null,
                 ));
             }
 
@@ -108,34 +108,23 @@ class BlackfiredHttpClient implements HttpClientInterface
 
         parse_str($headers['x-blackfire-response'][0], $values);
 
-        if (!isset($values['continue']) || 'true' !== $values['continue']) {
-            if (null !== $this->logger) {
-                $this->logger->debug('Profile request succeeded.', array(
-                    'profile-uuid' => $request->getUuid() ?? null,
-                ));
-            }
-
-            if ($request && !empty($values['agent_uuid'])) {
-                $request->setAgentUuid($values['agent_uuid']);
-            }
-
-            return new BlackfiredHttpResponse($response, $request);
+        if (null !== $this->logger) {
+            $this->logger->debug('Profile request succeeded.', array(
+                'profile-uuid' => $request ? $request->getUuid() : null,
+            ));
         }
 
-        $options['extra']['profile_request'] = $request;
+        if ($request && !empty($values['agent_uuid'])) {
+            $request->setAgentUuid($values['agent_uuid']);
+        }
 
-        return $this->request($method, $url, $options);
+        return new BlackfiredHttpResponse($response, $request);
     }
 
     private function shouldAutoEnable(): bool
     {
         if (\BlackfireProbe::isEnabled() && $this->autoEnable) {
-            if (isset($_SERVER['HTTP_X_BLACKFIRE_QUERY'])) {
-                // Let's disable subrequest profiling if aggregation is enabled
-                if (preg_match('/aggreg_samples=(\d+)/', $_SERVER['HTTP_X_BLACKFIRE_QUERY'], $matches)) {
-                    return '1' === $matches[1];
-                }
-            }
+            return isset($_SERVER['HTTP_X_BLACKFIRE_QUERY']);
         }
 
         return false;
