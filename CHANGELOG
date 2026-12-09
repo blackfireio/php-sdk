@@ -1,6 +1,13 @@
 CHANGELOG
 =========
 
+* v3.2.0 (2026-12-09)
+
+  - Profile every iteration of a LoopClient batch
+  - Profile sub-requests without retrying or requiring aggreg_samples
+  - Accept a CSP nonce in BlackfireProbe::getBrowserProbe()
+  - Internal releasing changes
+
 * v3.1.0 (2026-11-18)
 
   - [php-probe] Report the exit code of CLI transactions
