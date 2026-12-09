@@ -68,11 +68,10 @@ class LoopClient
 
         $this->running = true;
 
-        if (0 === $this->currentIteration) {
+        if (self::startsBatch($this->currentIteration)) {
             $this->probe = $this->createProbe($config);
+            $this->probe->enable();
         }
-
-        $this->probe->enable();
     }
 
     /**
@@ -94,12 +93,35 @@ class LoopClient
 
         $this->running = false;
 
-        $this->probe->close();
-
         ++$this->currentIteration;
-        if ($this->currentIteration === $this->maxIterations) {
+        if (self::endsBatch($this->currentIteration, $this->maxIterations)) {
             return $this->endProbe();
         }
+    }
+
+    /**
+     * @internal
+     *
+     * @param int $iteration The number of iterations already completed in the current batch
+     *
+     * @return bool
+     */
+    public static function startsBatch($iteration)
+    {
+        return 0 === $iteration;
+    }
+
+    /**
+     * @internal
+     *
+     * @param int $completedIterations The number of iterations completed in the current batch
+     * @param int $maxIterations       The number of iterations of a batch
+     *
+     * @return bool
+     */
+    public static function endsBatch($completedIterations, $maxIterations)
+    {
+        return $completedIterations === $maxIterations;
     }
 
     private function createProbe($config)
